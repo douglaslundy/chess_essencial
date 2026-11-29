@@ -2415,6 +2415,19 @@ a.primaryButton {
   display: flex;
   justify-content: flex-end;
 }
+/* The card's link covers the whole card, so a tap anywhere on it opens the game (mobile). */
+.historyCard {
+  position: relative;
+}
+.historyCard:has(.historyCardAction a) {
+  cursor: pointer;
+}
+.historyCardAction a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
 .historyCard a,
 .reviewHeader button,
 .reviewPanel > button {

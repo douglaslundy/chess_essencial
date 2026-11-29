@@ -96,10 +96,23 @@
   border-radius: 12px;
   background: var(--surface);
   min-height: 3.5rem;
+  position: relative;
+  cursor: pointer;
 }
 .card:hover,
-.card:focus-visible {
+.card:focus-visible,
+.card:focus-within {
   border-color: var(--gold);
+}
+/* The card's link covers the whole card, so a tap anywhere on it opens the item (mobile). */
+.cardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.cardLink:focus-visible {
+  outline: none;
 }
 .card strong {
   font-size: 1rem;
