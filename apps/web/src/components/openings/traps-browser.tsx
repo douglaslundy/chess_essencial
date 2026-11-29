@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import styles from '@/components/library/library.module.css';
-import { readWatchedGames } from '@/components/library/watched-games';
+import { useWatched } from '@/components/library/watched-games';
 import { api } from '@/lib/api/client';
 
 const token = () => window.localStorage.getItem('xadrez.access_token') ?? '';
@@ -15,10 +15,7 @@ export function TrapsBrowser() {
   const [traps, setTraps] = useState<OpeningLine[] | null>(null);
   const [due, setDue] = useState<OpeningLine[]>([]);
   const [query, setQuery] = useState('');
-  const [watched, setWatched] = useState<Set<string>>(() => new Set());
-  useEffect(() => {
-    queueMicrotask(() => setWatched(readWatchedGames()));
-  }, []);
+  const watched = useWatched('opening');
   const [status, setStatus] = useState('Carregando as armadilhas…');
 
   useEffect(() => {
@@ -110,7 +107,7 @@ export function TrapsBrowser() {
             key={trap.id}
           >
             {trap.trapRank ? <span className={styles.meta}>#{trap.trapRank} </span> : null}
-            <Link href={`/app/aberturas/${trap.id}`}>
+            <Link className={styles.cardLink} href={`/app/aberturas/${trap.id}`}>
               <strong>{trap.name}</strong>
             </Link>
             <span className={styles.meta}> ({Math.ceil(trap.plyCount / 2)} lances)</span>

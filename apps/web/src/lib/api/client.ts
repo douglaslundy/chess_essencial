@@ -443,7 +443,14 @@ export const api = {
   getLeaderboard: (pool: RatingPool, token: string) =>
     request<LeaderboardEntry[]>(`/ratings/${pool}/leaderboard?limit=100`, token),
   getRatings: (token: string) => request<RatingProfile[]>('/ratings/me', token),
-  markStudyItemDone: (kind: 'exercise' | 'game', itemId: string, token: string) =>
+  listStudyItemsDone: (kind: 'exercise' | 'game' | 'opening', token: string) =>
+    request<string[]>(`/me/study-progress/${kind}`, token),
+  markStudyItemsDone: (kind: 'exercise' | 'game' | 'opening', itemIds: string[], token: string) =>
+    request<void>(`/me/study-progress/${kind}`, token, {
+      body: JSON.stringify({ itemIds }),
+      method: 'POST',
+    }),
+  markStudyItemDone: (kind: 'exercise' | 'game' | 'opening', itemId: string, token: string) =>
     request<void>(`/me/study-progress/${kind}/${itemId}`, token, { method: 'PUT' }),
   getMyMetrics: (token: string) => request<PlayerMetrics>('/me/metrics', token),
   getMyRatingHistory: (token: string) =>

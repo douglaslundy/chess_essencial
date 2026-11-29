@@ -1,20 +1,54 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { markGameWatched, readWatchedGames } from './watched-games';
+import { markWatched, readWatched } from './watched-games';
 
-afterEach(() => window.localStorage.clear());
+const listed = vi.fn();
+const marked = vi.fn();
+const bulk = vi.fn();
+vi.mock('@/lib/api/client', () => ({
+  getStoredUserId: () => null,
+  api: {
+    listStudyItemsDone: (...args: unknown[]) => listed(...args),
+    markStudyItemDone: (...args: unknown[]) => marked(...args),
+    markStudyItemsDone: (...args: unknown[]) => bulk(...args),
+  },
+}));
 
-describe('watched library games', () => {
-  it('remembers each watched game once', () => {
-    markGameWatched('a');
-    markGameWatched('b');
-    markGameWatched('a');
-    expect([...readWatchedGames()].sort()).toEqual(['a', 'b']);
+afterEach(() => {
+  window.localStorage.clear();
+  vi.clearAllMocks();
+});
+
+describe('watched items, saved in the account', () => {
+  it('reads the marks from the API', async () => {
+    listed.mockResolvedValue(['a', 'b']);
+    expect([...(await readWatched('opening'))].sort()).toEqual(['a', 'b']);
+    expect(listed).toHaveBeenCalledWith('opening', '');
+    expect(bulk).not.toHaveBeenCalled();
   });
 
-  it('ignores corrupted storage', () => {
-    window.localStorage.setItem('xadrez.library_watched.anon', '{oops');
-    expect(readWatchedGames().size).toBe(0);
+  it('sends the marks an older version kept in the browser, then forgets them', async () => {
+    window.localStorage.setItem('xadrez.library_watched.anon', JSON.stringify(['old']));
+    listed.mockResolvedValue([]);
+    bulk.mockResolvedValue(undefined);
+    expect([...(await readWatched('game'))]).toEqual(['old']);
+    expect(bulk).toHaveBeenCalledWith('game', ['old'], '');
+    expect(bulk).toHaveBeenCalledWith('opening', ['old'], '');
+    expect(window.localStorage.getItem('xadrez.library_watched.anon')).toBeNull();
+  });
+
+  it('keeps the local marks when the upload fails', async () => {
+    window.localStorage.setItem('xadrez.library_watched.anon', '["old"]');
+    bulk.mockRejectedValue(new Error('offline'));
+    listed.mockRejectedValue(new Error('offline'));
+    expect([...(await readWatched('game'))]).toEqual(['old']);
+    expect(window.localStorage.getItem('xadrez.library_watched.anon')).toBe('["old"]');
+  });
+
+  it('marks one item', () => {
+    marked.mockResolvedValue(undefined);
+    markWatched('game', 'x');
+    expect(marked).toHaveBeenCalledWith('game', 'x', '');
   });
 });

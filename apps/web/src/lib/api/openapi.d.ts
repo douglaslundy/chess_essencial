@@ -226,6 +226,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/study-progress/{kind}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Ids já concluídos pelo usuário (exercícios resolvidos; partidas, aberturas e armadilhas assistidas) */
+    get: operations['listStudyItemsDone'];
+    put?: never;
+    /** Marcar vários itens de uma vez (traz as marcações que ficavam só no navegador) */
+    post: operations['markStudyItemsDone'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/study-progress/{kind}/{itemId}': {
     parameters: {
       query?: never;
@@ -234,7 +252,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Marcar um exercício como resolvido ou uma partida da biblioteca como assistida (idempotente) */
+    /** Marcar um exercício como resolvido ou uma partida, abertura ou armadilha como assistida (idempotente) */
     put: operations['markStudyItemDone'];
     post?: never;
     delete?: never;
@@ -4401,12 +4419,65 @@ export interface operations {
       401: components['responses']['Problem'];
     };
   };
+  listStudyItemsDone: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: 'exercise' | 'game' | 'opening';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ids concluídos */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': string[];
+        };
+      };
+      401: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  markStudyItemsDone: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: 'exercise' | 'game' | 'opening';
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          itemIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description Marcados */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
   markStudyItemDone: {
     parameters: {
       query?: never;
       header?: never;
       path: {
-        kind: 'exercise' | 'game';
+        kind: 'exercise' | 'game' | 'opening';
         itemId: string;
       };
       cookie?: never;

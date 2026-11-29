@@ -15,7 +15,7 @@ const LIBRARY_GAMES_PER_PLAN = 3;
 const TAGS_CACHE_MS = 10 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type StudyKind = 'exercise' | 'game';
+export type StudyKind = 'exercise' | 'game' | 'opening';
 
 interface ExerciseRow {
   difficulty: string | null;
@@ -219,10 +219,27 @@ export class StudyPlanRepository {
     };
   }
 
-  /** Idempotent: marks an exercise as solved or a library game as watched for this player. */
+  /** Ids this player already finished of one kind (watched games, openings and traps, solved exercises). */
+  async doneOf(userId: string, kind: StudyKind): Promise<string[]> {
+    const rows = await this.database.client<Array<{ item_id: string }>>`
+      SELECT item_id FROM study_progress WHERE user_id = ${userId} AND kind = ${kind}
+    `;
+    return rows.map((row) => row.item_id);
+  }
+
+  /** Idempotent: marks an exercise as solved, or a library game, opening or trap as watched. */
   async markDone(userId: string, kind: StudyKind, itemId: string): Promise<void> {
     await this.database.client`
       INSERT INTO study_progress (user_id, kind, item_id) VALUES (${userId}, ${kind}, ${itemId})
+      ON CONFLICT DO NOTHING
+    `;
+  }
+
+  async markManyDone(userId: string, kind: StudyKind, itemIds: string[]): Promise<void> {
+    if (itemIds.length === 0) return;
+    await this.database.client`
+      INSERT INTO study_progress (user_id, kind, item_id)
+      SELECT ${userId}, ${kind}, id FROM unnest(${itemIds}::uuid[]) AS id
       ON CONFLICT DO NOTHING
     `;
   }

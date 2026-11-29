@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { finalVerdict } from './final-verdict';
 import { formatPlayedOn } from './format-date';
 import styles from './library.module.css';
-import { markGameWatched } from './watched-games';
+import { markWatched } from './watched-games';
 import { CoachCallout } from '@/components/coach/coach-callout';
 import { ChessBoard, type BoardOrientation } from '@/components/game/chess-board';
 import { ReplayPlayer } from '@/components/game/replay-player';
@@ -166,7 +166,7 @@ export function LibraryStudyRoom({
   // Advancing the first move counts as watching: the library list marks the game.
   const started = ply > 0;
   useEffect(() => {
-    if (started) markGameWatched(gameId);
+    if (started) markWatched('game', gameId);
   }, [started, gameId]);
 
   // Narration: speaks the stored summary whenever the move changes (or audio is turned on).

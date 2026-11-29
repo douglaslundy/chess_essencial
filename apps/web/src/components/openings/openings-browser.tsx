@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import styles from '@/components/library/library.module.css';
-import { readWatchedGames } from '@/components/library/watched-games';
+import { useWatched } from '@/components/library/watched-games';
 import { api } from '@/lib/api/client';
 
 const token = () => window.localStorage.getItem('xadrez.access_token') ?? '';
@@ -16,10 +16,7 @@ export function OpeningsBrowser() {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<OpeningLine[]>([]);
   const [due, setDue] = useState<OpeningLine[]>([]);
-  const [watched, setWatched] = useState<Set<string>>(() => new Set());
-  useEffect(() => {
-    queueMicrotask(() => setWatched(readWatchedGames()));
-  }, []);
+  const watched = useWatched('opening');
   const [status, setStatus] = useState('Carregando as aberturas…');
 
   useEffect(() => {
@@ -118,7 +115,7 @@ export function OpeningsBrowser() {
               className={watched.has(line.id) ? `${styles.card} ${styles.watched}` : styles.card}
               key={line.id}
             >
-              <Link href={`/app/aberturas/${line.id}`}>
+              <Link className={styles.cardLink} href={`/app/aberturas/${line.id}`}>
                 <strong>{line.name}</strong>
               </Link>
               {watched.has(line.id) ? (
@@ -135,7 +132,7 @@ export function OpeningsBrowser() {
         <ul className={styles.list}>
           {families.map((family, position) => (
             <li className={styles.card} key={family.family}>
-              <Link href={`/app/aberturas/${family.startId}`}>
+              <Link className={styles.cardLink} href={`/app/aberturas/${family.startId}`}>
                 <strong>
                   {position + 1}. {family.family}
                 </strong>

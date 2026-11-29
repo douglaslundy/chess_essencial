@@ -246,12 +246,46 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PlayerMetrics'}
         '401': {$ref: '#/components/responses/Problem'}
+  /me/study-progress/{kind}:
+    get:
+      summary: Ids já concluídos pelo usuário (exercícios resolvidos; partidas, aberturas e armadilhas assistidas)
+      operationId: listStudyItemsDone
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [exercise, game, opening]}}
+      responses:
+        '200':
+          description: Ids concluídos
+          content:
+            application/json:
+              schema: {type: array, items: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+    post:
+      summary: Marcar vários itens de uma vez (traz as marcações que ficavam só no navegador)
+      operationId: markStudyItemsDone
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [exercise, game, opening]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds]
+              properties:
+                itemIds: {type: array, maxItems: 2000, items: {type: string, format: uuid}}
+      responses:
+        '204': {description: Marcados}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
   /me/study-progress/{kind}/{itemId}:
     put:
-      summary: Marcar um exercício como resolvido ou uma partida da biblioteca como assistida (idempotente)
+      summary: Marcar um exercício como resolvido ou uma partida, abertura ou armadilha como assistida (idempotente)
       operationId: markStudyItemDone
       parameters:
-        - {name: kind, in: path, required: true, schema: {type: string, enum: [exercise, game]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [exercise, game, opening]}}
         - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '204': {description: Marcado}

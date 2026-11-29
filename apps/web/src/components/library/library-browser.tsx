@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { formatPlayedOn } from './format-date';
 import styles from './library.module.css';
-import { readWatchedGames } from './watched-games';
+import { useWatched } from './watched-games';
 import { api } from '@/lib/api/client';
 
 const PAGE_SIZE = 20;
@@ -50,11 +50,7 @@ export function LibraryBrowser() {
   const [total, setTotal] = useState(0);
   const [facets, setFacets] = useState<LibraryFacets | null>(null);
   const [status, setStatus] = useState('Carregando partidas…');
-  const [watched, setWatched] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => {
-    queueMicrotask(() => setWatched(readWatchedGames()));
-  }, []);
+  const watched = useWatched('game');
 
   useEffect(() => {
     const token = window.localStorage.getItem('xadrez.access_token');
