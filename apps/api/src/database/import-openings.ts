@@ -8,6 +8,9 @@ import postgres from 'postgres';
 // Source: https://github.com/lichess-org/chess-openings (CC0). Columns: eco, name, pgn.
 const VOLUMES = ['a', 'b', 'c', 'd', 'e'];
 const BATCH = 500;
+/** 5 moves each side: shorter lines stop before the opening has set up a position. */
+export const MIN_OPENING_PLY = 10;
+const TRAP_NAME = /\bTrap\b/;
 const dryRun = process.argv.includes('--dry-run');
 const root = resolve(
   fileURLToPath(new URL('../../../../', import.meta.url)),
@@ -57,6 +60,33 @@ export function parseLine(eco: string, name: string, pgn: string): Line | null {
 }
 
 /**
+ * Keeps only openings worth studying: at least MIN_OPENING_PLY, one line per named variation
+ * ("Family: Variation", sub-variations after the comma fold into it), and no "Trap" lines (traps
+ * have their own catalog). The variation's own line wins; else its shortest deep sub-variation.
+ */
+export function pickOpenings(lines: Line[]): Line[] {
+  const best = new Map<string, Line>();
+  const rank = (line: Line, key: string) => [line.name === key ? 0 : 1, line.ply_count] as const;
+  for (const line of lines) {
+    if (line.ply_count < MIN_OPENING_PLY || TRAP_NAME.test(line.name)) continue;
+    const key = line.name.split(',')[0]!.trim();
+    const current = best.get(key);
+    if (!current) {
+      best.set(key, line);
+      continue;
+    }
+    const [a, b] = [rank(line, key), rank(current, key)];
+    if (
+      a[0] < b[0] ||
+      (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && line.name < current.name)))
+    ) {
+      best.set(key, line);
+    }
+  }
+  return [...best.values()];
+}
+
+/**
  * Traps: our own catalog (`database/content/traps/armadilhas.tsv`: name, trapper's side, PGN, idea).
  * Rows go from the most effective trap (fastest finish) to the least: the order sets `trap_rank`.
  * Every line was checked with Stockfish: at its end the trapper has mated, won material or has a
@@ -83,16 +113,19 @@ export function parseTraps(text: string): Line[] {
 }
 
 if (process.argv[1]?.endsWith('import-openings.ts')) {
-  const lines: Line[] = [];
+  const all: Line[] = [];
   for (const volume of VOLUMES) {
     const text = await readFile(resolve(root, `${volume}.tsv`), 'utf8');
     for (const row of text.split(/\r?\n/).slice(1)) {
       const [eco, name, pgn] = row.split('\t');
       if (!eco || !name || !pgn) continue;
       const line = parseLine(eco, name, pgn);
-      if (line) lines.push(line);
+      if (line) all.push(line);
     }
   }
+  const lines = pickOpenings(all);
+  // The import deletes what is not in the catalog: never run it on a broken read of the files.
+  if (lines.length < 100) throw new Error(`Only ${lines.length} openings parsed; aborting`);
   const traps = parseTraps(await readFile(resolve(root, '../traps/armadilhas.tsv'), 'utf8'));
   if (dryRun) {
     process.stdout.write(`${JSON.stringify({ total: lines.length, traps: traps.length })}\n`);
@@ -101,6 +134,13 @@ if (process.argv[1]?.endsWith('import-openings.ts')) {
     if (!databaseUrl) throw new Error('DATABASE_URL is required unless --dry-run is used');
     const sql = postgres(databaseUrl, { max: 1, prepare: false });
     try {
+      // Lines left out of the catalog go away (with their lessons and review progress).
+      const keep = [...lines, ...traps].map((line) => line.uci);
+      const removed = await sql`
+        DELETE FROM opening_lines
+         WHERE NOT (uci = ANY(${keep}::text[]))
+            OR (kind = 'trap' AND NOT (uci = ANY(${traps.map((trap) => trap.uci)}::text[])))
+      `;
       let inserted = 0;
       for (let i = 0; i < lines.length; i += BATCH) {
         const result = await sql`
@@ -118,7 +158,7 @@ if (process.argv[1]?.endsWith('import-openings.ts')) {
         `;
       }
       process.stdout.write(
-        `${JSON.stringify({ inserted, total: lines.length, traps: traps.length })}\n`,
+        `${JSON.stringify({ inserted, removed: removed.count, total: lines.length, traps: traps.length })}\n`,
       );
     } finally {
       await sql.end({ timeout: 5 });

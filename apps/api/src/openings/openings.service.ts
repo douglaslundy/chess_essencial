@@ -79,11 +79,20 @@ export class OpeningsService {
     const rows = await this.sql<
       { family: string; games: number; lines: number; side: 'black' | 'white'; start_id: string }[]
     >`
+      WITH lines AS (
+        SELECT o.*,
+               (SELECT count(*) FROM library_games g
+                 WHERE g.opening_name = o.name
+                    OR starts_with(g.opening_name, o.name || ':')
+                    OR starts_with(g.opening_name, o.name || ',')) AS played
+          FROM opening_lines o
+         WHERE o.kind = 'opening' AND ${side ? this.sql`o.side = ${side}` : this.sql`true`}
+      )
+      -- The family opens on its most played variation (ties: the shortest).
       SELECT o.family, count(*)::int AS lines, min(o.side) AS side,
-             (array_agg(o.id ORDER BY o.ply_count, o.name))[1] AS start_id,
+             (array_agg(o.id ORDER BY o.played DESC, o.ply_count, o.name))[1] AS start_id,
              COALESCE((SELECT count(*) FROM library_games g WHERE g.opening_family = o.family), 0)::int AS games
-        FROM opening_lines o
-       WHERE o.kind = 'opening' AND ${side ? this.sql`o.side = ${side}` : this.sql`true`}
+        FROM lines o
        GROUP BY o.family
        ORDER BY games DESC, count(*) DESC, o.family
     `;

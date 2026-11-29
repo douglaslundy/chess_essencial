@@ -27,23 +27,27 @@ describe('pickVariations', () => {
     line('Sicilian Defense: Kan Variation', 8, 80),
   ];
 
-  it('takes the family line as the base and the 5 most played first-level variations', () => {
+  it('takes the family line as the base and the 5 most played variations', () => {
     const result = pickVariations(lines);
     expect(result.base?.name).toBe('Sicilian Defense');
     expect(result.main.map((item) => item.name)).toEqual([
       'Sicilian Defense: Najdorf Variation',
+      'Sicilian Defense: Najdorf Variation, English Attack',
       'Sicilian Defense: Dragon Variation',
       'Sicilian Defense: Taimanov Variation',
       'Sicilian Defense: Scheveningen Variation',
-      'Sicilian Defense: Classical Variation',
     ]);
   });
 
-  it('keeps sub-variations and the less played ones in "others", most played first', () => {
+  it('keeps the less played ones in "others", most played first', () => {
     expect(pickVariations(lines).others.map((item) => item.name)).toEqual([
-      'Sicilian Defense: Najdorf Variation, English Attack',
+      'Sicilian Defense: Classical Variation',
       'Sicilian Defense: Kan Variation',
     ]);
+  });
+
+  it('has no base when the family line is not in the catalog', () => {
+    expect(pickVariations(lines.slice(1)).base).toBeNull();
   });
 
   it('copes with an empty family', () => {

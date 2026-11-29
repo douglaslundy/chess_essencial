@@ -11,15 +11,12 @@ export interface Variations {
   others: OpeningLine[];
 }
 
-/**
- * Splits the lines of a family, already ordered from the most to the least played. A first-level
- * variation is named "Family: Variation" (no comma); the comma marks a sub-variation.
- */
+/** Splits the lines of a family, already ordered from the most to the least played. */
 export function pickVariations(lines: OpeningLine[]): Variations {
-  const base = [...lines].sort((a, b) => a.plyCount - b.plyCount)[0] ?? null;
+  // The catalog keeps one line per variation, so the family's own line exists only when it is deep.
+  const base = lines.find((line) => line.name === line.family) ?? null;
   const rest = lines.filter((line) => line.id !== base?.id);
-  const firstLevel = (line: OpeningLine) => line.name.includes(':') && !line.name.includes(',');
-  const main = rest.filter(firstLevel).slice(0, MAIN_VARIATIONS);
+  const main = rest.slice(0, MAIN_VARIATIONS);
   const mainIds = new Set(main.map((line) => line.id));
   return { base, main, others: rest.filter((line) => !mainIds.has(line.id)) };
 }
