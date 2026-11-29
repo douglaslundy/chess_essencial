@@ -14,8 +14,8 @@ export class LibraryController {
   constructor(private readonly library: LibraryService) {}
 
   @Get('games')
-  search(@Query() query: unknown) {
-    return this.library.search(parseInput(librarySearchQuerySchema, query));
+  search(@Query() query: unknown, @Req() request: AuthenticatedRequest) {
+    return this.library.search(parseInput(librarySearchQuerySchema, query), request.auth.userId);
   }
 
   @Get('facets')

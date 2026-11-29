@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { OpeningPlay } from './opening-play';
+import { loadFamily, loadOpening } from './opening-data';
 import { pickVariations } from './variations';
 import { CoachCallout } from '@/components/coach/coach-callout';
 import { ChessBoard, type BoardOrientation } from '@/components/game/chess-board';
@@ -75,16 +76,17 @@ export function OpeningStudy({ openingId }: { openingId: string }) {
   const [practiceNote, setPracticeNote] = useState('');
   const savedRef = useRef(false);
 
-  const refresh = useCallback(
-    () =>
-      api
-        .getOpening(openingId, token())
-        .then(setDetail)
-        .catch((error: unknown) =>
-          setMessage(error instanceof Error ? error.message : 'Falha ao carregar a abertura.'),
-        ),
-    [openingId],
-  );
+  // The first load of a line may already be on the way (prefetched by the list); refreshes are fresh.
+  const loadedId = useRef('');
+  const refresh = useCallback(() => {
+    const first = loadedId.current !== openingId;
+    loadedId.current = openingId;
+    return (first ? loadOpening(openingId) : api.getOpening(openingId, token()))
+      .then(setDetail)
+      .catch((error: unknown) =>
+        setMessage(error instanceof Error ? error.message : 'Falha ao carregar a abertura.'),
+      );
+  }, [openingId]);
 
   useEffect(() => {
     void refresh();
@@ -99,8 +101,7 @@ export function OpeningStudy({ openingId }: { openingId: string }) {
   const trapIdea = detail?.line.trapIdea;
   useEffect(() => {
     if (!family || trapIdea) return;
-    api
-      .searchOpenings({ family }, token())
+    loadFamily(family)
       .then(setSiblings)
       .catch(() => undefined);
   }, [family, trapIdea]);

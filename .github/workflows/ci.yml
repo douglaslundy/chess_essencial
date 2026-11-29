@@ -177,6 +177,7 @@ jobs:
           src/games/games.e2e.test.ts
           src/games/realtime.e2e.test.ts
           src/matchmaking/matchmaking-rating.e2e.test.ts
+          src/openings/openings.e2e.test.ts
           src/safety/safety.e2e.test.ts
           src/release/release.e2e.test.ts
 

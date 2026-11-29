@@ -2,11 +2,19 @@
 
 import type { OpeningFamily, OpeningLine } from '@xadrez/contracts';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import styles from '@/components/library/library.module.css';
 import { useWatched } from '@/components/library/watched-games';
+import {
+  inView,
+  PREFETCH_FIRST,
+  WatchedFilter,
+  type WatchedView,
+} from '@/components/library/watched-filter';
 import { api } from '@/lib/api/client';
+
+import { prefetchOpening } from './opening-data';
 
 const token = () => window.localStorage.getItem('xadrez.access_token') ?? '';
 
@@ -16,7 +24,8 @@ export function OpeningsBrowser() {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<OpeningLine[]>([]);
   const [due, setDue] = useState<OpeningLine[]>([]);
-  const watched = useWatched('opening');
+  const { ready, watched } = useWatched('opening');
+  const [view, setView] = useState<WatchedView>('pending');
   const [status, setStatus] = useState('Carregando as aberturas…');
 
   useEffect(() => {
@@ -52,6 +61,36 @@ export function OpeningsBrowser() {
     }, 250);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // A family is watched once every variation was; pending families open on the first one left.
+  const shownFamilies = useMemo(
+    () =>
+      (ready ? families : [])
+        .map((family) => {
+          const seen = family.lineIds.filter((id) => watched.has(id)).length;
+          const next = family.lineIds.find((id) => !watched.has(id));
+          const openId = view === 'pending' && next ? next : family.startId;
+          return { ...family, done: seen === family.lineIds.length, openId, seen };
+        })
+        .filter((family) => inView(view, family.done)),
+    [families, ready, view, watched],
+  );
+  const shownFound = useMemo(
+    () => (ready ? found.filter((line) => inView(view, watched.has(line.id))) : []),
+    [found, ready, view, watched],
+  );
+  const searching = query.trim().length >= 2;
+
+  // The first cards start loading right away, so opening one does not wait.
+  useEffect(() => {
+    if (searching) {
+      for (const line of shownFound.slice(0, PREFETCH_FIRST)) prefetchOpening(line.id, line.family);
+    } else {
+      for (const family of shownFamilies.slice(0, PREFETCH_FIRST)) {
+        prefetchOpening(family.openId, family.family);
+      }
+    }
+  }, [searching, shownFamilies, shownFound]);
 
   return (
     <main className={styles.page}>
@@ -94,6 +133,7 @@ export function OpeningsBrowser() {
             Pretas
           </button>
         </div>
+        <WatchedFilter onChange={setView} value={view} />
         <label>
           Buscar uma variação pelo nome
           <input
@@ -108,12 +148,17 @@ export function OpeningsBrowser() {
         {status}
       </p>
 
-      {found.length > 0 ? (
+      {searching ? (
         <ul className={styles.list}>
-          {found.map((line) => (
+          {ready && shownFound.length === 0 ? (
+            <li className={styles.status}>Nenhuma variação encontrada neste filtro.</li>
+          ) : null}
+          {shownFound.map((line) => (
             <li
               className={watched.has(line.id) ? `${styles.card} ${styles.watched}` : styles.card}
               key={line.id}
+              onPointerEnter={() => prefetchOpening(line.id, line.family)}
+              onTouchStart={() => prefetchOpening(line.id, line.family)}
             >
               <Link className={styles.cardLink} href={`/app/aberturas/${line.id}`}>
                 <strong>{line.name}</strong>
@@ -130,15 +175,28 @@ export function OpeningsBrowser() {
         </ul>
       ) : (
         <ul className={styles.list}>
-          {families.map((family, position) => (
-            <li className={styles.card} key={family.family}>
-              <Link className={styles.cardLink} href={`/app/aberturas/${family.startId}`}>
+          {ready && !status && shownFamilies.length === 0 ? (
+            <li className={styles.status}>
+              {view === 'pending'
+                ? 'Você já assistiu todas as aberturas deste lado.'
+                : 'Nenhuma abertura neste filtro.'}
+            </li>
+          ) : null}
+          {shownFamilies.map((family, position) => (
+            <li
+              className={family.done ? `${styles.card} ${styles.watched}` : styles.card}
+              key={family.family}
+              onPointerEnter={() => prefetchOpening(family.openId, family.family)}
+              onTouchStart={() => prefetchOpening(family.openId, family.family)}
+            >
+              <Link className={styles.cardLink} href={`/app/aberturas/${family.openId}`}>
                 <strong>
                   {position + 1}. {family.family}
                 </strong>
               </Link>
               <span className={styles.meta}>
-                {family.games.toLocaleString('pt-BR')} partidas · {family.lines} variações
+                {family.games.toLocaleString('pt-BR')} partidas · {family.lines} variações ·{' '}
+                {family.seen}/{family.lines} assistidas
               </span>
             </li>
           ))}

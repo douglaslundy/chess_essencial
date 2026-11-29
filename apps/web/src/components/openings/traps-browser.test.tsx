@@ -23,6 +23,7 @@ const done = vi.fn();
 vi.mock('@/lib/api/client', () => ({
   getStoredUserId: () => null,
   api: {
+    getOpening: () => Promise.resolve({}),
     listDueOpenings: () => Promise.resolve([]),
     listStudyItemsDone: (...args: unknown[]) => done(...args),
     markStudyItemsDone: () => Promise.resolve(),
@@ -45,11 +46,18 @@ describe('TrapsBrowser', () => {
     expect(search).toHaveBeenCalledWith({ kind: 'trap', q: undefined }, expect.any(String));
   });
 
-  it('marks the traps the student already watched, as saved in the account', async () => {
+  it('shows only the pending traps by default; "Assistidas" shows the watched ones', async () => {
     done.mockResolvedValue(['00000000-0000-4000-8000-000000000001']);
     search.mockResolvedValue([trap('Armadilha Branca', 'white')]);
     render(createElement(TrapsBrowser));
+    expect(
+      await screen.findByText('Você já assistiu todas as armadilhas deste lado.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Armadilha Branca')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Assistidas' }));
     expect(await screen.findByText('✓ Assistida')).toBeTruthy();
     expect(done).toHaveBeenCalledWith('opening', expect.any(String));
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
+    expect(screen.getByText('Armadilha Branca')).toBeTruthy();
   });
 });

@@ -53,7 +53,7 @@ const likePattern = (value: string) => `%${value.toLowerCase().replace(/[\\%_]/g
 export class LibraryRepository {
   constructor(private readonly database: DatabaseService) {}
 
-  async search(query: LibrarySearchQuery) {
+  async search(query: LibrarySearchQuery, userId: string) {
     const sql = this.database.client;
     const conditions = [sql`TRUE`];
     if (query.player) {
@@ -79,6 +79,10 @@ export class LibraryRepository {
           sql`(lower(white) LIKE ${`${game.white}%`} AND lower(black) LIKE ${`${game.black}%`} AND played_year = ${game.year} AND round = ${game.round})`,
       );
       conditions.push(sql`(${picks.reduce((acc, part) => sql`${acc} OR ${part}`)})`);
+    }
+    if (query.watched) {
+      const seen = sql`EXISTS (SELECT 1 FROM study_progress sp WHERE sp.user_id = ${userId} AND sp.kind = 'game' AND sp.item_id = library_games.id)`;
+      conditions.push(query.watched === 'watched' ? seen : sql`NOT ${seen}`);
     }
     if (query.q) {
       const p = likePattern(query.q);

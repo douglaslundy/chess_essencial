@@ -2057,6 +2057,10 @@ paths:
           in: query
           description: famous = duelos entre campeões mundiais; finals = Mundial, Candidatos e finais de torneio; legendary = lista curada de partidas históricas
           schema: {type: string, enum: [famous, finals, legendary]}
+        - name: watched
+          in: query
+          description: pending = ainda não assistidas pelo usuário; watched = já assistidas; omitido = todas
+          schema: {type: string, enum: [pending, watched]}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
         - {name: offset, in: query, schema: {type: integer, minimum: 0}}
       responses:
@@ -2653,10 +2657,11 @@ components:
               items: {$ref: '#/components/schemas/ClassroomMember'}
     OpeningFamily:
       type: object
-      required: [family, lines, side, games, startId]
+      required: [family, lines, lineIds, side, games, startId]
       properties:
         family: {type: string}
         games: {type: integer}
+        lineIds: {type: array, items: {type: string, format: uuid}}
         startId: {type: string, format: uuid}
         lines: {type: integer}
         side: {type: string, enum: [white, black]}

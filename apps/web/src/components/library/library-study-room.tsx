@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { finalVerdict } from './final-verdict';
 import { formatPlayedOn } from './format-date';
 import styles from './library.module.css';
+import { loadLibraryGame } from './library-data';
 import { markWatched } from './watched-games';
 import { CoachCallout } from '@/components/coach/coach-callout';
 import { ChessBoard, type BoardOrientation } from '@/components/game/chess-board';
@@ -87,10 +88,7 @@ export function LibraryStudyRoom({
       queueMicrotask(() => setMessage('Entre na sua conta para estudar partidas.'));
       return;
     }
-    Promise.all([
-      api.getLibraryGame(gameId, accessToken),
-      api.getLibraryReview(gameId, accessToken),
-    ])
+    loadLibraryGame(gameId)
       .then(([nextGame, nextReview]) => {
         setGame(nextGame);
         setReview(nextReview);

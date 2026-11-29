@@ -43,16 +43,17 @@ export function markWatched(kind: WatchedKind, id: string): void {
   void api.markStudyItemDone(kind, id, token()).catch(() => undefined);
 }
 
-export function useWatched(kind: WatchedKind): Set<string> {
-  const [watched, setWatched] = useState<Set<string>>(() => new Set());
+/** `ready` turns true once the marks arrived, so lists can filter without flashing. */
+export function useWatched(kind: WatchedKind): { ready: boolean; watched: Set<string> } {
+  const [state, setState] = useState({ ready: false, watched: new Set<string>() });
   useEffect(() => {
     let live = true;
-    void readWatched(kind).then((ids) => {
-      if (live) setWatched(ids);
+    void readWatched(kind).then((watched) => {
+      if (live) setState({ ready: true, watched });
     });
     return () => {
       live = false;
     };
   }, [kind]);
-  return watched;
+  return state;
 }

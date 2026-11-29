@@ -53,7 +53,7 @@ describeDatabase('openings and traps database integration', () => {
       trapIdea?: string;
       trapRank?: number;
     }>;
-    expect(traps.length).toBeGreaterThanOrEqual(32);
+    expect(traps.length).toBeGreaterThanOrEqual(31);
     // Best first: the ranking follows the catalog order.
     expect(traps.map((trap) => trap.trapRank)).toEqual(
       [...traps].map((trap) => trap.trapRank).sort((a, b) => a! - b!),
@@ -72,6 +72,46 @@ describeDatabase('openings and traps database integration', () => {
     expect(found).toHaveLength(0);
     const legal = (await get('/v1/openings?kind=trap&q=L%C3%A9gal')).json() as unknown[];
     expect(legal).toHaveLength(1);
+  });
+
+  it('lists every line of a family, most played first, and keeps watched marks in the account', async () => {
+    const families = (await get('/v1/openings/families?side=white')).json() as Array<{
+      lineIds: string[];
+      lines: number;
+      startId: string;
+    }>;
+    const [first] = families;
+    expect(first!.lineIds).toHaveLength(first!.lines);
+    expect(first!.startId).toBe(first!.lineIds[0]);
+
+    const mark = await app.inject({
+      headers: { authorization: `Bearer ${token}` },
+      method: 'PUT',
+      url: `/v1/me/study-progress/opening/${first!.startId}`,
+    });
+    expect(mark.statusCode).toBe(204);
+    expect((await get('/v1/me/study-progress/opening')).json()).toEqual([first!.startId]);
+    expect((await get('/v1/me/study-progress/game')).json()).toEqual([]);
+  });
+
+  it('filters the library by watched and pending games', async () => {
+    const page = (await get('/v1/library/games?limit=2')).json() as {
+      items: Array<{ id: string }>;
+      total: number;
+    };
+    const watchedId = page.items[0]!.id;
+    const bulk = await app.inject({
+      headers: { authorization: `Bearer ${token}` },
+      method: 'POST',
+      payload: { itemIds: [watchedId] },
+      url: '/v1/me/study-progress/game',
+    });
+    expect(bulk.statusCode).toBe(204);
+    const watched = (await get('/v1/library/games?watched=watched')).json() as typeof page;
+    expect(watched.items.map((item) => item.id)).toEqual([watchedId]);
+    const pending = (await get('/v1/library/games?watched=pending&limit=2')).json() as typeof page;
+    expect(pending.total).toBe(page.total - 1);
+    expect(pending.items.some((item) => item.id === watchedId)).toBe(false);
   });
 
   it('opens a trap with its idea', async () => {

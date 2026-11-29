@@ -11,6 +11,8 @@ export const librarySearchQuerySchema = z.object({
   player: z.string().trim().min(1).max(80).optional(),
   q: z.string().trim().min(1).max(80).optional(),
   result: libraryResultSchema.optional(),
+  /** pending = not watched yet by this player, watched = already watched; omitted = all. */
+  watched: z.enum(['pending', 'watched']).optional(),
   yearFrom: z.coerce.number().int().min(1400).max(2100).optional(),
   yearTo: z.coerce.number().int().min(1400).max(2100).optional(),
 });

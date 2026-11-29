@@ -2566,6 +2566,7 @@ export interface components {
     OpeningFamily: {
       family: string;
       games: number;
+      lineIds: string[];
       /** Format: uuid */
       startId: string;
       lines: number;
@@ -7438,6 +7439,8 @@ export interface operations {
         yearTo?: number;
         /** @description famous = duelos entre campeões mundiais; finals = Mundial, Candidatos e finais de torneio; legendary = lista curada de partidas históricas */
         collection?: 'famous' | 'finals' | 'legendary';
+        /** @description pending = ainda não assistidas pelo usuário; watched = já assistidas; omitido = todas */
+        watched?: 'pending' | 'watched';
         limit?: number;
         offset?: number;
       };

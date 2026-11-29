@@ -157,6 +157,22 @@ if (process.argv[1]?.endsWith('import-openings.ts')) {
             kind = 'trap', trap_idea = EXCLUDED.trap_idea, trap_rank = EXCLUDED.trap_rank
         `;
       }
+      // How often each line is played, stored so the lists don't scan the library on every request.
+      // shortcut: games shared into the library later count only from the next deploy's import.
+      await sql`
+        WITH played AS (
+          SELECT opening_name AS name, count(*)::int AS n FROM library_games
+           WHERE opening_name IS NOT NULL GROUP BY opening_name
+        ), totals AS (
+          SELECT l.id, COALESCE(sum(p.n), 0)::int AS games
+            FROM opening_lines l
+            LEFT JOIN played p ON p.name = l.name
+              OR starts_with(p.name, l.name || ':') OR starts_with(p.name, l.name || ',')
+           GROUP BY l.id
+        )
+        UPDATE opening_lines o SET games = t.games FROM totals t
+         WHERE t.id = o.id AND o.games IS DISTINCT FROM t.games
+      `;
       process.stdout.write(
         `${JSON.stringify({ inserted, removed: removed.count, total: lines.length, traps: traps.length })}\n`,
       );

@@ -27,6 +27,8 @@ export const openingFamilySchema = z.object({
   family: z.string(),
   /** Games of the study library in this family: how often it is played. */
   games: z.number().int().nonnegative(),
+  /** Every line of the family, most played first (the "watched" filter checks them). */
+  lineIds: z.array(z.string().uuid()),
   lines: z.number().int().nonnegative(),
   side: openingSideSchema,
   /** The family's base line: opening it enters the opening. */

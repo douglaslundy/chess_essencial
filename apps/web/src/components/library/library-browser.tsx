@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { formatPlayedOn } from './format-date';
 import styles from './library.module.css';
+import { prefetchLibraryGame } from './library-data';
+import { PREFETCH_FIRST, WatchedFilter, type WatchedView } from './watched-filter';
 import { useWatched } from './watched-games';
 import { api } from '@/lib/api/client';
 
@@ -36,8 +38,9 @@ const EMPTY: Filters = {
   yearTo: '',
 };
 
-function toQuery(filters: Filters, offset: number) {
+function toQuery(filters: Filters, offset: number, view: WatchedView) {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
+  if (view !== 'all') params.set('watched', view);
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
   return params;
 }
@@ -50,7 +53,8 @@ export function LibraryBrowser() {
   const [total, setTotal] = useState(0);
   const [facets, setFacets] = useState<LibraryFacets | null>(null);
   const [status, setStatus] = useState('Carregando partidas…');
-  const watched = useWatched('game');
+  const { watched } = useWatched('game');
+  const [view, setView] = useState<WatchedView>('pending');
 
   useEffect(() => {
     const token = window.localStorage.getItem('xadrez.access_token');
@@ -61,7 +65,7 @@ export function LibraryBrowser() {
       .catch(() => undefined);
   }, []);
 
-  const load = useCallback(async (filters: Filters, nextOffset: number) => {
+  const load = useCallback(async (filters: Filters, nextOffset: number, show: WatchedView) => {
     const token = window.localStorage.getItem('xadrez.access_token');
     if (!token) {
       setStatus('Entre na sua conta para estudar partidas.');
@@ -69,9 +73,11 @@ export function LibraryBrowser() {
     }
     setStatus('Carregando partidas…');
     try {
-      const result = await api.searchLibraryGames(toQuery(filters, nextOffset), token);
+      const result = await api.searchLibraryGames(toQuery(filters, nextOffset, show), token);
       setItems(result.items);
       setTotal(result.total);
+      // The first games start loading right away, so opening one does not wait.
+      for (const game of result.items.slice(0, PREFETCH_FIRST)) prefetchLibraryGame(game.id);
       setStatus(result.total === 0 ? 'Nenhuma partida encontrada com esses filtros.' : '');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Falha ao carregar a biblioteca.');
@@ -79,8 +85,8 @@ export function LibraryBrowser() {
   }, []);
 
   useEffect(() => {
-    queueMicrotask(() => void load(applied, offset));
-  }, [applied, offset, load]);
+    queueMicrotask(() => void load(applied, offset, view));
+  }, [applied, offset, load, view]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -180,12 +186,23 @@ export function LibraryBrowser() {
           </button>
         </div>
       </form>
+      <WatchedFilter
+        onChange={(next) => {
+          setOffset(0);
+          setView(next);
+        }}
+        value={view}
+      />
       <p aria-live="polite" className={styles.status}>
         {status || `${total.toLocaleString('pt-BR')} partidas`}
       </p>
       <ul className={styles.list}>
         {items.map((game) => (
-          <li key={game.id}>
+          <li
+            key={game.id}
+            onPointerEnter={() => prefetchLibraryGame(game.id)}
+            onTouchStart={() => prefetchLibraryGame(game.id)}
+          >
             <Link
               className={watched.has(game.id) ? `${styles.card} ${styles.watched}` : styles.card}
               href={`/app/biblioteca/${game.id}`}

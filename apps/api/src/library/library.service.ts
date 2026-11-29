@@ -54,8 +54,8 @@ export class LibraryService {
     private readonly aiProviders: AiProvidersService,
   ) {}
 
-  async search(query: LibrarySearchQuery): Promise<LibrarySearchResult> {
-    const { rows, total } = await this.repository.search(query);
+  async search(query: LibrarySearchQuery, userId: string): Promise<LibrarySearchResult> {
+    const { rows, total } = await this.repository.search(query, userId);
     return { items: rows.map(toSummary), total };
   }
 

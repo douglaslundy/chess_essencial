@@ -6,7 +6,15 @@ import { useEffect, useState } from 'react';
 
 import styles from '@/components/library/library.module.css';
 import { useWatched } from '@/components/library/watched-games';
+import {
+  inView,
+  PREFETCH_FIRST,
+  WatchedFilter,
+  type WatchedView,
+} from '@/components/library/watched-filter';
 import { api } from '@/lib/api/client';
+
+import { prefetchOpening } from './opening-data';
 
 const token = () => window.localStorage.getItem('xadrez.access_token') ?? '';
 
@@ -15,7 +23,8 @@ export function TrapsBrowser() {
   const [traps, setTraps] = useState<OpeningLine[] | null>(null);
   const [due, setDue] = useState<OpeningLine[]>([]);
   const [query, setQuery] = useState('');
-  const watched = useWatched('opening');
+  const { ready, watched } = useWatched('opening');
+  const [view, setView] = useState<WatchedView>('pending');
   const [status, setStatus] = useState('Carregando as armadilhas…');
 
   useEffect(() => {
@@ -43,7 +52,18 @@ export function TrapsBrowser() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const shown = (traps ?? []).filter((trap) => trap.side === side);
+  const shown = (ready ? (traps ?? []) : []).filter(
+    (trap) => trap.side === side && inView(view, watched.has(trap.id)),
+  );
+  const firstIds = shown
+    .slice(0, PREFETCH_FIRST)
+    .map((trap) => trap.id)
+    .join();
+
+  // The first cards start loading right away, so opening one does not wait.
+  useEffect(() => {
+    for (const id of firstIds ? firstIds.split(',') : []) prefetchOpening(id);
+  }, [firstIds]);
 
   return (
     <main className={styles.page}>
@@ -86,6 +106,7 @@ export function TrapsBrowser() {
             Com as pretas
           </button>
         </div>
+        <WatchedFilter onChange={setView} value={view} />
         <label>
           Buscar uma armadilha pelo nome
           <input
@@ -97,7 +118,14 @@ export function TrapsBrowser() {
       </div>
 
       <p aria-live="polite" className={styles.status}>
-        {status || (shown.length === 0 ? 'Nenhuma armadilha encontrada para este lado.' : '')}
+        {status ||
+          (!ready
+            ? 'Carregando as armadilhas…'
+            : shown.length > 0
+              ? ''
+              : view === 'pending'
+                ? 'Você já assistiu todas as armadilhas deste lado.'
+                : 'Nenhuma armadilha encontrada neste filtro.')}
       </p>
 
       <ul className={styles.list}>
@@ -105,6 +133,8 @@ export function TrapsBrowser() {
           <li
             className={watched.has(trap.id) ? `${styles.card} ${styles.watched}` : styles.card}
             key={trap.id}
+            onPointerEnter={() => prefetchOpening(trap.id)}
+            onTouchStart={() => prefetchOpening(trap.id)}
           >
             {trap.trapRank ? <span className={styles.meta}>#{trap.trapRank} </span> : null}
             <Link className={styles.cardLink} href={`/app/aberturas/${trap.id}`}>
