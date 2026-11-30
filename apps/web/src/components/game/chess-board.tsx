@@ -291,32 +291,31 @@ function ChessBoard2D({
   const promotionFocusRef = useRef<HTMLButtonElement>(null);
   const walker = useRef<HTMLDivElement>(null);
   const [walkedId, setWalkedId] = useState(0);
-  // A dragged piece already sits on its target: it stays there while the server confirms,
+  // The player's piece (clicked or dragged) sits on its target while the server confirms,
   // and the confirmed move does not walk it again from its origin.
-  const [dropped, setDropped] = useState<{ fen: string; from: Square; to: Square } | null>(null);
+  const [pending, setPending] = useState<{ fen: string; from: Square; to: Square } | null>(null);
   const preview = useMemo(() => {
-    if (dropped?.fen !== fen) return null;
+    if (pending?.fen !== fen) return null;
     try {
       const next = new Chess(fen);
-      next.move({ from: dropped.from, to: dropped.to });
+      next.move({ from: pending.from, to: pending.to });
       return next;
     } catch {
       return null;
     }
-  }, [dropped, fen]);
-  const draggedWalk =
-    walk && dropped && dropped.fen !== fen && walk.from === dropped.from && walk.to === dropped.to;
-  const walking =
-    walk && walk.id !== walkedId && !draggedWalk && !prefersReducedMotion() ? walk : null;
+  }, [pending, fen]);
+  const ownWalk =
+    walk && pending && pending.fen !== fen && walk.from === pending.from && walk.to === pending.to;
+  const walking = walk && walk.id !== walkedId && !ownWalk && !prefersReducedMotion() ? walk : null;
 
-  if (draggedWalk && walk.id !== walkedId) setWalkedId(walk.id);
+  if (ownWalk && walk.id !== walkedId) setWalkedId(walk.id);
 
   // A rejected move leaves the fen unchanged: the preview gives way and the piece goes back.
   useEffect(() => {
-    if (!dropped) return;
-    const timer = window.setTimeout(() => setDropped(null), 3000);
+    if (!pending) return;
+    const timer = window.setTimeout(() => setPending(null), 3000);
     return () => window.clearTimeout(timer);
-  }, [dropped]);
+  }, [pending]);
 
   // The piece walks square by square (small hop on each) on a layer above the squares,
   // because each square clips its own content.
@@ -358,11 +357,16 @@ function ChessBoard2D({
     [chess, selected],
   );
 
-  function attempt(from: Square, to: Square, dragged = false) {
+  function selectable(square: Square) {
+    const piece = chess?.get(square);
+    return piece && (!movableColor || piece.color === movableColor) ? square : null;
+  }
+
+  function attempt(from: Square, to: Square) {
     if (!chess) return;
     const legal = chess.moves({ square: from, verbose: true }).find((move) => move.to === to);
     if (!legal) {
-      setSelected(chess.get(to) ? to : null);
+      setSelected(selectable(to));
       return;
     }
     if (legal.promotion) {
@@ -370,27 +374,20 @@ function ChessBoard2D({
       return;
     }
     setSelected(null);
-    if (dragged) setDropped({ fen, from, to });
+    setPending({ fen, from, to });
     onMove(`${from}${to}`);
   }
 
   function activate(square: Square) {
     if (disabled || !chess) return;
     if (selected && selected !== square) attempt(selected, square);
-    else {
-      const piece = chess.get(square);
-      setSelected(
-        selected === square || !piece || (movableColor && piece.color !== movableColor)
-          ? null
-          : square,
-      );
-    }
+    else setSelected(selected === square ? null : selectable(square));
   }
 
   function drop(event: DragEvent<HTMLButtonElement>, to: Square) {
     event.preventDefault();
     const from = event.dataTransfer.getData('text/plain') as Square;
-    if (from) attempt(from, to, true);
+    if (from) attempt(from, to);
   }
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -461,7 +458,11 @@ function ChessBoard2D({
                 key={square}
                 onClick={() => activate(square)}
                 onDragOver={(event) => event.preventDefault()}
-                onDragStart={(event) => event.dataTransfer.setData('text/plain', square)}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData('text/plain', square);
+                  // A shaky click becomes a drag and swallows the click: select here too.
+                  setSelected(square);
+                }}
                 onDrop={(event) => drop(event, square)}
                 onFocus={() => setFocused(square)}
                 onKeyDown={(event) => navigate(event, index)}

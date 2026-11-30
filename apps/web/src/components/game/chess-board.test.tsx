@@ -48,6 +48,25 @@ describe('ChessBoard', () => {
     expect(view.container.querySelector('.walkingPiece')).toBeNull();
   });
 
+  it('shows a clicked move on its target before the server confirms it', () => {
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    render(createElement(ChessBoard, { fen: start, onMove: vi.fn(), orientation: 'white' }));
+    fireEvent.click(screen.getByRole('gridcell', { name: /e2, branco peão/i }));
+    fireEvent.click(screen.getByRole('gridcell', { name: /e4, vazia/i }));
+    expect(screen.getByRole('gridcell', { name: /e4, branco peão/i })).toBeTruthy();
+  });
+
+  it('selects the piece when a shaky click turns into a drag that is dropped nowhere', () => {
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const onMove = vi.fn();
+    render(createElement(ChessBoard, { fen: start, onMove, orientation: 'white' }));
+    fireEvent.dragStart(screen.getByRole('gridcell', { name: /e2, branco peão/i }), {
+      dataTransfer: { setData: vi.fn() },
+    });
+    fireEvent.click(screen.getByRole('gridcell', { name: /e4, vazia/i }));
+    expect(onMove).toHaveBeenCalledWith('e2e4');
+  });
+
   it('renders visible coordinates and vector pieces with explicit colors', () => {
     const view = render(
       createElement(ChessBoard, {
